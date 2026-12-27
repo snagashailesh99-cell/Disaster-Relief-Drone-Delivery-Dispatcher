@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AERO-AID // Disaster-Relief Drone Delivery Dispatcher</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Operations Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2L4.5 9.5L12 12L19.5 9.5L12 2Z" />
+            <path d="M4.5 14.5L12 22L19.5 14.5L12 12L4.5 14.5Z" opacity="0.5" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">AERO-AID <span>Dispatcher</span></h1>
+          <div class="brand-sub">
+            <span class="pulse-dot"></span>
+            Cascadia Bay Relief Sector · 100 × 100 km Grid
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="tick-pill" title="Current Simulation Tick">
+          <span class="tick-label">TICK</span>
+          <span id="tickValue" class="tick-value">0</span>
+        </div>
+
+        <label class="strategy-control" title="Dispatch Strategy (Strategy Pattern)">
+          <span class="control-label">STRATEGY</span>
+          <select id="strategySelect" aria-label="Dispatch Strategy"></select>
+        </label>
+
+        <button id="autoDispatchBtn" class="btn btn-primary" type="button">
+          Auto-Dispatch All
+        </button>
+
+        <div class="btn-group" role="group" aria-label="Simulation Controls">
+          <button id="stepBtn" class="btn btn-secondary" type="button" title="Advance simulation by 1 tick">
+            +1 Tick
+          </button>
+          <button id="playPauseBtn" class="btn btn-emerald" type="button" title="Auto-advance simulation ticks">
+            Play
+          </button>
+        </div>
+
+        <button id="resetBtn" class="btn btn-ghost" type="button" title="Reset sector to initial seed data">
+          Reset
+        </button>
+      </div>
+    </header>
+
+    <!-- Live KPI Strip -->
+    <section class="kpi-grid" aria-label="Key Performance Indicators">
+      <div class="kpi-card">
+        <span class="kpi-label">Active Missions</span>
+        <strong id="kpiActiveMissions" class="kpi-value accent-cyan">0</strong>
+        <span id="kpiTotalDistance" class="kpi-meta">0.0 km flown</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Available Drones</span>
+        <strong id="kpiAvailableDrones" class="kpi-value accent-emerald">0 / 0</strong>
+        <span id="kpiFleetStatus" class="kpi-meta">0 charging · 0 maint</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Pending Requests</span>
+        <strong id="kpiPendingRequests" class="kpi-value accent-amber">0</strong>
+        <span id="kpiCriticalPending" class="kpi-meta">0 critical awaiting</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Fulfillment Rate</span>
+        <strong id="kpiFulfillmentRate" class="kpi-value">0%</strong>
+        <span id="kpiCompletedCount" class="kpi-meta">0 completed</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Fleet Avg Battery</span>
+        <strong id="kpiAvgBattery" class="kpi-value accent-emerald">0%</strong>
+        <span class="kpi-meta">10% safety reserve</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Payload Delivered</span>
+        <strong id="kpiDeliveredKg" class="kpi-value accent-cyan">0.0 kg</strong>
+        <span class="kpi-meta">Medical, water & gear</span>
+      </div>
+    </section>
+
+    <!-- Main 2-Column Workspace -->
+    <main class="main-grid">
+      <!-- Interactive 2D Tactical Sector Map -->
+      <section class="panel map-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Tactical Sector Grid</h2>
+            <p class="panel-sub" id="strategyDescription">Loading dispatch strategy...</p>
+          </div>
+          <div class="map-legend">
+            <span class="legend-item"><i class="dot dot-base"></i>Base</span>
+            <span class="legend-item"><i class="dot dot-drop"></i>Drop Zone</span>
+            <span class="legend-item"><i class="dot dot-nfz"></i>No-Fly</span>
+            <span class="legend-item"><i class="dot dot-out"></i>Outbound</span>
+            <span class="legend-item"><i class="dot dot-ret"></i>Returning</span>
+          </div>
+        </div>
+
+        <div class="map-stage">
+          <canvas id="sectorMap" aria-label="Interactive 2D Disaster Relief Map"></canvas>
+          <div id="mapTooltip" class="map-tooltip hidden" role="tooltip"></div>
+        </div>
+
+        <div class="inspector-bar" id="inspectorBar">
+          <span class="inspector-muted">Click any base, drop zone, no-fly corridor, or drone on the grid to inspect telemetry.</span>
+        </div>
+      </section>
+
+      <!-- Operations Control Panel (Tabs) -->
+      <section class="panel ops-panel">
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="requests" role="tab" aria-selected="true" type="button">
+            Requests & Dispatch
+          </button>
+          <button class="tab-btn" data-tab="drone" role="tab" aria-selected="false" type="button">
+            Register Drone
+          </button>
+          <button class="tab-btn" data-tab="zones" role="tab" aria-selected="false" type="button">
+            Zones & Hazards
+          </button>
+        </div>
+
+        <!-- Tab 1: Requests & Manual Dispatch -->
+        <div class="tab-content active" id="tab-requests">
+          <div class="section-block">
+            <div class="block-header">
+              <h3>Relief Requests Queue</h3>
+              <span class="badge badge-neutral" id="requestsCountBadge">0</span>
+            </div>
+            <div id="requestsList" class="request-list"></div>
+          </div>
+
+          <div class="section-block divider-top">
+            <h3>Manual Override Assignment</h3>
+            <form id="manualAssignForm" class="inline-form">
+              <select id="manualRequestSelect" required aria-label="Select Pending Request"></select>
+              <select id="manualDroneSelect" required aria-label="Select Drone"></select>
+              <button class="btn btn-secondary" type="submit">Assign</button>
+            </form>
+            <p class="form-hint">Enforces payload, battery reserve, weather tolerance, and no-fly constraints.</p>
+          </div>
+
+          <div class="section-block divider-top">
+            <h3>Submit New Relief Request</h3>
+            <form id="newRequestForm" class="grid-form">
+              <label>
+                <span>Drop Zone</span>
+                <select id="reqZoneSelect" required></select>
+              </label>
+              <label>
+                <span>Supply Type</span>
+                <select id="reqSupplySelect" required>
+                  <option value="MEDICAL_KIT">Medical Kit</option>
+                  <option value="CLEAN_WATER">Clean Water</option>
+                  <option value="RATIONS">Emergency Rations</option>
+                  <option value="COMMS_GEAR">Comms Gear</option>
+                </select>
+              </label>
+              <label>
+                <span>Weight (kg)</span>
+                <input id="reqWeightInput" type="number" min="0.5" max="30" step="0.5" value="4.5" required />
+              </label>
+              <label>
+                <span>Urgency</span>
+                <select id="reqPrioritySelect" required>
+                  <option value="CRITICAL">CRITICAL</option>
+                  <option value="HIGH" selected>HIGH</option>
+                  <option value="MEDIUM">MEDIUM</option>
+                  <option value="LOW">LOW</option>
+                </select>
+              </label>
+              <label class="full-span">
+                <span>Cargo Notes</span>
+                <input id="reqNotesInput" type="text" maxlength="160" placeholder="e.g., Insulin coolers, water purifier packs..." />
+              </label>
+              <button class="btn btn-primary full-span" type="submit">Create Relief Request</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Tab 2: Register Drone -->
+        <div class="tab-content" id="tab-drone">
+          <form id="newDroneForm" class="grid-form">
+            <label class="full-span">
+              <span>Drone Callsign</span>
+              <input id="droneNameInput" type="text" minlength="2" maxlength="40" placeholder="e.g., Valkyrie-7" required />
+            </label>
+            <label>
+              <span>Airframe Class</span>
+              <select id="droneTypeSelect" required>
+                <option value="FIXED_WING">FixedWingDrone</option>
+                <option value="MULTI_ROTOR">MultiRotorDrone</option>
+                <option value="HEAVY_LIFT">HeavyLiftDrone</option>
+              </select>
+            </label>
+            <label>
+              <span>Home Base</span>
+              <select id="droneBaseSelect" required></select>
+            </label>
+            <label class="full-span">
+              <span>Initial Battery: <strong id="droneBatteryPreview">100%</strong></span>
+              <input id="droneBatteryInput" type="range" min="15" max="100" value="100" />
+            </label>
+            <div class="spec-preview full-span" id="droneSpecPreview"></div>
+            <button class="btn btn-primary full-span" type="submit">Register Drone to Fleet</button>
+          </form>
+        </div>
+
+        <!-- Tab 3: Zones & Weather Hazards -->
+        <div class="tab-content" id="tab-zones">
+          <p class="form-hint" style="margin-top:0">
+            Update drop-zone weather or toggle active No-Fly hazard corridors to test dynamic dispatch constraints.
+          </p>
+          <div id="zonesList" class="zones-list"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom 2-Column Monitoring Section -->
+    <section class="bottom-grid">
+      <!-- Live Fleet Telemetry Table -->
+      <section class="panel telemetry-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Live Fleet Telemetry</h2>
+            <p class="panel-sub">Real-time battery, payload, estimated range, ETA, and maintenance controls</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="telemetry-table">
+            <thead>
+              <tr>
+                <th>Drone</th>
+                <th>Status</th>
+                <th>Battery</th>
+                <th>Payload</th>
+                <th>Est. Range</th>
+                <th>Mission / ETA</th>
+                <th>Pos (km)</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="telemetryBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Event / Audit Log -->
+      <section class="panel log-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Dispatch Audit Log</h2>
+            <p class="panel-sub">Chronological decisions, constraint skips, deliveries, and recoveries</p>
+          </div>
+          <div class="log-filters" id="logFilters">
+            <button class="filter-pill active" data-sev="ALL" type="button">All</button>
+            <button class="filter-pill" data-sev="SUCCESS" type="button">OK</button>
+            <button class="filter-pill" data-sev="WARNING" type="button">Warn</button>
+            <button class="filter-pill" data-sev="INFO" type="button">Info</button>
+          </div>
+        </div>
+        <div id="auditLogList" class="audit-log-list"></div>
+      </section>
+    </section>
+  </div>
+
+  <!-- Toast Notification Stack -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="js/api.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

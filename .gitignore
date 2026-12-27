@@ -1,0 +1,44 @@
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments & secrets
+.venv/
+venv/
+env/
+.env
+.env.*
+
+# Testing, linting & coverage
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Local SQLite database files
+backend/data/*.db
+backend/data/*.db-journal
+backend/data/*.db-wal
+*.sqlite
+*.sqlite3
+
+# IDEs & OS files
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Unrelated pre-existing workspace files (excluded from this repo)
+charts/
+AAT_Divorce_Rate_Analysis.ipynb
+AAT_Final_Report.md
+AAT_Presentation_Outline.md
+codes.csv
+data_dictionary.csv
+DPM_FINAL_REPORT_Bordered.pdf
+european_divorce_rates_quickstart.csv
+Statistical Analysis of Divorce Rates Across Europe (1960–2024).pptx
